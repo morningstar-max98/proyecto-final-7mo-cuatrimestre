@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asistente RAG — IS</title>
+    <link rel="stylesheet" href="interfaz_web.css">
+</head>
+<body>
+    <div class="ventana-principal">
+       
+        <aside class="columna-logo">
+            <div class="marco-logo">
+                <img src="die.png" alt="Logo DIE">
+            </div>
+            <span class="etiqueta-tema">TBSEK • RAG</span>
+        </aside>
+
+        <!-- Columna derecha: Historial Usuario/IA + Caja de pregunta abajo -->
+        <main class="columna-chat">
+            <div class="historial-mensajes" id="caja-mensajes">
+                <div class="linea-mensaje ia">
+                    <span class="rol">IA:</span>
+                    <span class="texto">Hola. Pregúntame cualquier cosa</span>
+                </div>
+            </div>
+
+            <form class="barra-pregunta" id="form-pregunta">
+                <input 
+                    type="text" 
+                    id="input-pregunta" 
+                    placeholder="¿.............?" 
+                    autocomplete="off" 
+                    required
+                >
+                <button type="submit" id="btn-enviar" title="Enviar pregunta">&#9658;</button>
+            </form>
+        </main>
+    </div>
+
+    <script>
+        const form = document.getElementById("form-pregunta");
+        const input = document.getElementById("input-pregunta");
+        const cajaMensajes = document.getElementById("caja-mensajes");
+        const btnEnviar = document.getElementById("btn-enviar");
+
+        function agregarMensaje(tipo, texto, fuentes = null) {
+            const div = document.createElement("div");
+            div.className = `linea-mensaje ${tipo}`;
+
+            const etiqueta = tipo === "usuario" ? "Usuario:" : "IA:";
+            let contenido = `<span class="rol">${etiqueta}</span> <span class="texto">${texto}</span>`;
+
+            if (fuentes) {
+                contenido += `<div class="fuentes">✦ Fuentes: páginas ${fuentes}</div>`;
+            }
+
+            div.innerHTML = contenido;
+            cajaMensajes.appendChild(div);
+            cajaMensajes.scrollTop = cajaMensajes.scrollHeight;
+            return div;
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const pregunta = input.value.trim();
+            if (!pregunta) return;
+
+            agregarMensaje("usuario", pregunta);
+            input.value = "";
+            btnEnviar.disabled = true;
+
+            const cargando = agregarMensaje("ia", "Consultando documento...");
+
+            try {
+                const res = await fetch("http://127.0.0.1:8000/preguntar", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ pregunta })
+            });
+
+                const datos = await res.json();
+                cargando.remove();
+
+                if (datos.error) {
+                    agregarMensaje("ia", `Error: ${datos.error}`);
+                } else {
+                    agregarMensaje("ia", datos.respuesta, datos.fuentes);
+                }
+            } catch (err) {
+                cargando.remove();
+                agregarMensaje("ia", "Error de conexión con el servidor.");
+            } finally {
+                btnEnviar.disabled = false;
+                input.focus();
+            }
+        });
+    </script>
+</body>
+</html>
